@@ -99,9 +99,9 @@ describe('Step 6 — Eastern action-window gate wiring', () => {
     )
   })
 
-  test('auto-submit.ts gates on Friday 12:00–12:14 AM America/New_York', () => {
+  test('auto-submit.ts gates on Friday 4:00–4:14 PM America/New_York', () => {
     assert.match(autoSubmitSrc, /AUTO_SUBMIT_WINDOW_WEEKDAY\s*=\s*'Fri'/)
-    assert.match(autoSubmitSrc, /AUTO_SUBMIT_WINDOW_HOUR\s*=\s*0\b/)
+    assert.match(autoSubmitSrc, /AUTO_SUBMIT_WINDOW_HOUR\s*=\s*16\b/)
     assert.match(autoSubmitSrc, /AUTO_SUBMIT_WINDOW_MINUTE\s*=\s*0\b/)
     assert.match(autoSubmitSrc, /AUTO_SUBMIT_WINDOW_MINUTES\s*=\s*15/)
     assert.match(

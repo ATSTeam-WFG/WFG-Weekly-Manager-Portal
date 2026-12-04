@@ -19,15 +19,13 @@ import {
   resolveSaveStatus,
 } from './managerEditLock.ts'
 
-// Same reference instants as easternTime.test.ts / week.test.ts:
-// 2026-01-08 Thursday / EST, 2026-07-09 Thursday / EDT. The lock begins at
-// the FOLLOWING Friday's midnight, not at the start of the 11:59 PM minute
-// (fixed 2026-11-18) — both instants are kept here so tests can assert the
-// whole minute stays open.
-const EST_THU_1159PM_UTC = '2026-01-09T04:59:00.000Z'
-const EST_FRI_MIDNIGHT_UTC = '2026-01-09T05:00:00.000Z'
-const EDT_THU_1159PM_UTC = '2026-07-10T03:59:00.000Z'
-const EDT_FRI_MIDNIGHT_UTC = '2026-07-10T04:00:00.000Z'
+// URGENT restore (2026-12-04): the Manager cutoff is back to its own
+// independent Friday 4:00 PM America/New_York boundary — see
+// managerEditLock.ts's own header comment for why. Reference instants:
+// 2026-01-09 Friday / EST, 2026-07-10 Friday / EDT (same reference Fridays
+// used elsewhere in this codebase, e.g. week.test.ts).
+const EST_FRI_4PM_UTC = '2026-01-09T21:00:00.000Z' // Fri 16:00 EST
+const EDT_FRI_4PM_UTC = '2026-07-10T20:00:00.000Z' // Fri 16:00 EDT
 
 function minutesFrom(iso: string, offsetMinutes: number): Date {
   return new Date(new Date(iso).getTime() + offsetMinutes * 60_000)
@@ -37,65 +35,65 @@ function secondsFrom(iso: string, offsetSeconds: number): Date {
   return new Date(new Date(iso).getTime() + offsetSeconds * 1_000)
 }
 
-describe('cutoff constant matches the approved business rule', () => {
-  test('beta feedback (2026-11-16): the single cutoff is Thursday 11:59 PM, shared with repReportLock.ts', () => {
-    assert.equal(EDIT_CUTOFF_WEEKDAY, 'Thu')
-    assert.equal(EDIT_CUTOFF_HOUR, 23)
-    assert.equal(EDIT_CUTOFF_MINUTE, 59)
+describe('cutoff constant matches the restored business rule', () => {
+  test('URGENT restore (2026-12-04): the Manager cutoff is Friday 4:00 PM, independent of the Sales Rep deadline', () => {
+    assert.equal(EDIT_CUTOFF_WEEKDAY, 'Fri')
+    assert.equal(EDIT_CUTOFF_HOUR, 16)
+    assert.equal(EDIT_CUTOFF_MINUTE, 0)
   })
 })
 
-for (const [label, elevenFiftyNine, midnight] of [
-  ['EST (January)', EST_THU_1159PM_UTC, EST_FRI_MIDNIGHT_UTC],
-  ['EDT (July)', EDT_THU_1159PM_UTC, EDT_FRI_MIDNIGHT_UTC],
+for (const [label, fourPm] of [
+  ['EST (January)', EST_FRI_4PM_UTC],
+  ['EDT (July)', EDT_FRI_4PM_UTC],
 ] as const) {
   describe(`getManagerWriteLockReason — ${label}`, () => {
-    test('Thursday 11:59 AM: neither a new nor an existing report is locked', () => {
-      const t = minutesFrom(elevenFiftyNine, -12 * 60 - 1)
+    test('Friday 3:59 PM: neither a new nor an existing report is locked', () => {
+      const t = minutesFrom(fourPm, -1)
       assert.equal(getManagerWriteLockReason(true, t), null)
       assert.equal(getManagerWriteLockReason(false, t), null)
     })
 
-    test('Thursday 11:58:59 PM: still editable, one second before the deadline minute', () => {
-      const t = secondsFrom(elevenFiftyNine, -1)
+    test('Friday 3:59:59 PM: still editable, one second before the deadline minute', () => {
+      const t = secondsFrom(fourPm, -1)
       assert.equal(getManagerWriteLockReason(true, t), null)
       assert.equal(getManagerWriteLockReason(false, t), null)
     })
 
-    test('Thursday 11:59:00 PM through 11:59:59 PM (the whole deadline minute): still editable, not yet locked', () => {
+    test('Friday 4:00:00 PM through 4:00:59 PM (the whole deadline minute): still editable, not yet locked', () => {
       for (const offset of [0, 30, 59]) {
-        const t = secondsFrom(elevenFiftyNine, offset)
+        const t = secondsFrom(fourPm, offset)
         assert.equal(getManagerWriteLockReason(true, t), null, `isNewReport=true at +${offset}s`)
         assert.equal(getManagerWriteLockReason(false, t), null, `isNewReport=false at +${offset}s`)
       }
     })
 
-    test('Friday exactly 12:00:00 AM: BOTH a brand-new report and an existing report are edit_locked — the lock begins here, one single cutoff', () => {
-      const t = new Date(midnight)
+    test('Friday 4:01 PM: BOTH a brand-new report and an existing report are edit_locked — the lock begins here', () => {
+      const t = minutesFrom(fourPm, 1)
       assert.equal(getManagerWriteLockReason(true, t), 'edit_locked')
       assert.equal(getManagerWriteLockReason(false, t), 'edit_locked')
     })
 
-    test('Friday after midnight: both remain edit_locked', () => {
-      const t = minutesFrom(midnight, 60)
+    test('Friday later in the evening: both remain edit_locked', () => {
+      const t = minutesFrom(fourPm, 6 * 60)
       assert.equal(getManagerWriteLockReason(true, t), 'edit_locked')
       assert.equal(getManagerWriteLockReason(false, t), 'edit_locked')
     })
 
-    test('Saturday: both remain edit_locked — the weekend lock is unaffected by this change', () => {
-      const t = minutesFrom(midnight, 24 * 60)
+    test('Saturday: both remain edit_locked — the weekend lock is unaffected', () => {
+      const t = minutesFrom(fourPm, 24 * 60)
       assert.equal(getManagerWriteLockReason(true, t), 'edit_locked')
       assert.equal(getManagerWriteLockReason(false, t), 'edit_locked')
     })
 
-    test('Sunday: both remain edit_locked — the weekend lock is unaffected by this change', () => {
-      const t = minutesFrom(midnight, 2 * 24 * 60)
+    test('Sunday: both remain edit_locked — the weekend lock is unaffected', () => {
+      const t = minutesFrom(fourPm, 2 * 24 * 60)
       assert.equal(getManagerWriteLockReason(true, t), 'edit_locked')
       assert.equal(getManagerWriteLockReason(false, t), 'edit_locked')
     })
 
     test('Monday (new reporting week): neither is locked — the lock does not carry into the next week', () => {
-      const t = minutesFrom(midnight, 3 * 24 * 60)
+      const t = minutesFrom(fourPm, 3 * 24 * 60)
       assert.equal(getManagerWriteLockReason(true, t), null)
       assert.equal(getManagerWriteLockReason(false, t), null)
     })
@@ -120,7 +118,7 @@ describe('MANAGER_WRITE_LOCK_MESSAGES', () => {
 // content-only update, never an upsert that would set status" — while
 // status remains 'submitted', never regressing to 'draft'.
 describe('resolveSaveStatus — stale local draft vs. already-submitted database row', () => {
-  test('stale local draft + database already submitted + edit between 3:00 and 4:00 -> content saved, status stays submitted', () => {
+  test('stale local draft + database already submitted + edit after auto-submit -> content saved, status stays submitted', () => {
     const resolution = resolveSaveStatus('draft', false, 'submitted')
     assert.equal(resolution.mode, 'content-only', 'must persist content without touching status/submitted_at/submission_source')
     assert.equal(resolution.status, 'submitted', 'status must remain submitted, never regress to draft')

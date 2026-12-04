@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import StatusBadge from './StatusBadge'
 import { fetchReportHistory, type ManagerReportHistoryEntry } from '../lib/reportsService'
 import { getCurrentReportingWeek, getDaysUntilDeadline } from '../utils/week'
-import { getManagerWriteLockReason, MANAGER_WRITE_LOCK_MESSAGES } from '../lib/managerEditLock'
-import { isPastEasternCutoff, WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE } from '../utils/easternTime'
+import { getManagerWriteLockReason, MANAGER_WRITE_LOCK_MESSAGES, EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE } from '../lib/managerEditLock'
+import { isPastEasternCutoff } from '../utils/easternTime'
 import type { ReportStatus } from '../types'
 import './Dashboard.css'
 
@@ -46,7 +46,7 @@ export default function Dashboard({
   // real, time-of-day question is answered by isPastEasternCutoff, the
   // same DST-safe check the write lock below uses — now the exact same
   // single cutoff, so there is no longer a separate "display" threshold.
-  const isPastDeadline = isPastEasternCutoff(WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE)
+  const isPastDeadline = isPastEasternCutoff(EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE)
   const isDueToday = !isPastDeadline && daysLeft <= 0
 
   const [history, setHistory] = useState<ManagerReportHistoryEntry[]>([])
@@ -73,13 +73,11 @@ export default function Dashboard({
   // stability, even though a new vs. existing report no longer changes the
   // lock decision itself — see managerEditLock.ts.
   const isNewReport = status === 'not_started'
-  // null = fully open; 'edit_locked' = past the Thursday 11:59 PM cutoff,
-  // nothing can be written regardless of status (new or existing). See
-  // src/lib/managerEditLock.ts for the shared decision logic — the same
+  // null = fully open; 'edit_locked' = past the Friday 4:00 PM Manager
+  // cutoff, nothing can be written regardless of status (new or existing).
+  // See src/lib/managerEditLock.ts for the decision logic — the same
   // function the service-layer guard and (independently) the database
-  // trigger use, so all three layers agree on the same instant. Submission
-  // and editing now share this exact cutoff, so there is no separate
-  // "late edit window" between a display threshold and the actual lock.
+  // trigger use, so all three layers agree on the same instant.
   const lockReason = getManagerWriteLockReason(isNewReport)
 
   const actionLabel =
@@ -111,7 +109,7 @@ export default function Dashboard({
               {status === 'draft'
                 ? 'You have a draft saved, but it hasn’t been submitted yet'
                 : 'This week’s report hasn’t been started yet'}{' '}
-              &mdash; it&apos;s due Thursday at 11:59 PM ET.
+              &mdash; it&apos;s due Friday at 4:00 PM ET.
             </p>
           </div>
           <div className="reminder-banner-actions">

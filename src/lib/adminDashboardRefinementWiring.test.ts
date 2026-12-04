@@ -131,9 +131,10 @@ describe('AdminDashboard.tsx — week navigation and Friday deadline calculation
     assert.match(dashboardSrc, /\{isCurrentWeek && <span className="week-current-badge">Current<\/span>\}/)
   })
 
-  test('isPastEasternCutoff and getDaysUntilDeadline are still the only deadline calculations (beta feedback, 2026-11-16: now the shared Thursday 11:59 PM cutoff)', () => {
-    assert.match(dashboardSrc, /import \{ isPastEasternCutoff, WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE \} from '\.\.\/utils\/easternTime'/)
-    assert.match(dashboardSrc, /const isPastDeadline = isPastEasternCutoff\(WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE\)/)
+  test('isPastEasternCutoff and getDaysUntilDeadline are still the only deadline calculations (URGENT restore, 2026-12-04: back to the Manager-specific Friday 4:00 PM cutoff)', () => {
+    assert.match(dashboardSrc, /import \{ isPastEasternCutoff \} from '\.\.\/utils\/easternTime'/)
+    assert.match(dashboardSrc, /EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE[^}]*\} from '\.\.\/lib\/managerEditLock'/)
+    assert.match(dashboardSrc, /const isPastDeadline = isPastEasternCutoff\(EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE\)/)
     assert.match(dashboardSrc, /const daysLeft = getDaysUntilDeadline\(week\.fridayDate\)/)
     assert.match(dashboardSrc, /const isDueToday = !isPastDeadline && daysLeft <= 0/)
   })

@@ -279,7 +279,7 @@ export default function SalesRepDashboard({ repId, onSignOut }: SalesRepDashboar
         <SalesRepReportForm
           initialData={report?.content ?? EMPTY_SALES_REP_REPORT_SECTIONS}
           weekLabel={week.label}
-          deadlineLabel={week.deadlineLabel}
+          deadlineLabel={week.repDeadlineLabel}
           isPastDeadline={isPastDeadline}
           isEditingSubmitted={isEditingSubmitted}
           onBack={backToSummary}
@@ -362,7 +362,7 @@ export default function SalesRepDashboard({ repId, onSignOut }: SalesRepDashboar
 
         <div className="rep-hero-deadline-block">
           <p className="rep-hero-deadline">
-            Due <strong>{week.deadlineLabel}</strong>
+            Due <strong>{week.repDeadlineLabel}</strong>
           </p>
           {isPastDeadline && <span className="rep-hero-deadline-passed">Deadline passed</span>}
         </div>

@@ -4,25 +4,27 @@ import { runAutoSubmit, type AutoSubmitQuery } from './_lib/autoSubmit.js'
 import { authenticateRequest } from './_lib/adminAuth.js'
 import { resolveDryRun } from './_lib/requestHelpers.js'
 
-// Beta feedback (2026-11-16, verified 2026-11-18): the weekly deadline
-// moved to Thursday 11:59 PM America/New_York (inclusive of the whole
-// minute — the lock begins at the very next instant), so this window
-// moved from Friday 3:00-3:14 PM to Friday 12:00-12:14 AM (immediately
-// after the lock begins). See src/utils/easternTime.ts for why the
-// Eastern-side check is DST-safe without any manual UTC-offset math.
+// URGENT restore (2026-12-04): the 2026-11-16 beta-feedback change had
+// moved this window to Friday 12:00-12:14 AM (tied to the unified Thursday
+// 11:59 PM cutoff). That unification is reverted — the Manager deadline is
+// restored to its own independent Friday 4:00 PM America/New_York cutoff
+// (see src/lib/managerEditLock.ts) — so this window moves back to Friday
+// 4:00-4:14 PM. See src/utils/easternTime.ts for why the Eastern-side check
+// is DST-safe without any manual UTC-offset math.
 //
 // vercel.json's existing cron ("*/5 * * * 5") runs every 5 minutes on
-// UTC FRIDAY — unchanged by this update. Eastern is always UTC-4 (EDT) or
-// UTC-5 (EST), strictly behind UTC, so Eastern Friday 00:00-00:14 always
-// falls a few hours INTO that same UTC Friday (04:00-04:14 EDT, or
-// 05:00-05:14 EST) — never spilling into UTC Thursday or Saturday in
-// either DST state. The cron schedule itself needs no change for this;
-// see src/lib/betaFeedbackUpdatesWiring.test.ts's own dynamically-executed
-// proof of this for both EST and EDT reference weeks, including that
-// getCurrentReportingWeek() still resolves to the week that just closed
-// (not the new Monday's week) when called at this exact instant.
+// UTC FRIDAY — unchanged by this update, and needs no change for this new
+// window either: Eastern Friday 4:00 PM is always comfortably INSIDE the
+// same UTC Friday (20:00 UTC in EDT, 21:00 UTC in EST) regardless of DST
+// state, with no risk of spilling into UTC Thursday or Saturday.
+//
+// This file governs the Manager (`reports` table) auto-submit only. Sales
+// Reps have no auto-submission mechanism at all (an unsubmitted rep_reports
+// draft simply stays a draft, visible as "missing"/"draft" in status views)
+// — nothing here or on any schedule ever touches rep_reports, so there is
+// no overlap or duplicate-submission risk between the two roles.
 const AUTO_SUBMIT_WINDOW_WEEKDAY = 'Fri' as const
-const AUTO_SUBMIT_WINDOW_HOUR = 0
+const AUTO_SUBMIT_WINDOW_HOUR = 16
 const AUTO_SUBMIT_WINDOW_MINUTE = 0
 const AUTO_SUBMIT_WINDOW_MINUTES = 15
 
@@ -45,7 +47,7 @@ function sendError(res: VercelResponse, status: number, code: string, message: s
   res.status(status).json({ error: code, message })
 }
 
-// Friday 3:00 PM Eastern Time (ET) auto-submit: updates existing Draft rows
+// Friday 4:00 PM Eastern Time (ET) auto-submit: updates existing Draft rows
 // for the current reporting week to Submitted, setting submitted_at to now
 // and submission_source to 'automatic' so Admin can distinguish it later.
 //
@@ -91,7 +93,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({
         skipped: true,
         reason: 'outside_action_window',
-        message: 'Scheduler invocation received outside the Friday 12:00–12:14 AM America/New_York auto-submit window; no action taken.',
+        message: 'Scheduler invocation received outside the Friday 4:00–4:14 PM America/New_York auto-submit window; no action taken.',
       })
     }
 
