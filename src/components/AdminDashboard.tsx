@@ -6,7 +6,8 @@ import AdminManagerRepOverview from './AdminManagerRepOverview'
 import { getReminderTargets, type ReminderTarget } from '../lib/reminderService'
 import { supabase } from '../lib/supabaseClient'
 import { getDaysUntilDeadline, type ReportingWeek } from '../utils/week'
-import { isPastEasternCutoff, WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE } from '../utils/easternTime'
+import { isPastEasternCutoff } from '../utils/easternTime'
+import { EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE } from '../lib/managerEditLock'
 import { getInitials } from '../utils/initials'
 import './AdminDashboard.css'
 
@@ -77,7 +78,7 @@ export default function AdminDashboard({
   // real, time-of-day question is answered by isPastEasternCutoff, the
   // same DST-safe check the Manager/Sales-Rep write locks use elsewhere in
   // this app.
-  const isPastDeadline = isPastEasternCutoff(WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE)
+  const isPastDeadline = isPastEasternCutoff(EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE)
   const isDueToday = !isPastDeadline && daysLeft <= 0
 
   useEffect(() => {

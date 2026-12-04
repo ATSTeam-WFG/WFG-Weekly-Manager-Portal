@@ -2,11 +2,10 @@
 // imports beyond easternTime.ts (itself import-free), so this — and its
 // test file — run directly via a bare `node --test`, no build step.
 //
-// ONE cutoff, America/New_York, DST-safe via isPastEasternCutoff: Thursday
-// 11:59 PM (WEEKLY_DEADLINE_* in easternTime.ts — the same shared constant
-// repReportLock.ts uses for Sales Reps, per the beta-feedback requirement
-// that submission and editing follow the same deadline rules, consistently
-// across every role). Before it, a manager may freely start a brand-new
+// ONE cutoff, America/New_York, DST-safe via isPastEasternCutoff: Friday
+// 4:00 PM — the Manager's OWN deadline, independent of the Sales Rep
+// deadline (Thursday 11:59 PM, WEEKLY_DEADLINE_* in easternTime.ts, used by
+// repReportLock.ts). Before it, a manager may freely start a brand-new
 // report, save a draft, continue editing, or submit — a report with no
 // existing row (Not Started) is treated exactly the same as one that
 // already has a row (Draft, auto-submitted, or Submitted) for lock
@@ -15,20 +14,25 @@
 // or existing, and stays locked through the rest of the week (see
 // isPastEasternCutoff's own later-weekday persistence).
 //
-// Beta feedback (2026-11-16): replaces the old Friday 3:00 PM
-// submission / 4:00 PM editing split with this single Thursday 11:59 PM
-// cutoff — only the constant/weekday changed; the decision logic and every
-// caller are otherwise untouched. The database enforces this same cutoff
-// independently (see supabase/migrations/*_manager_edit_lock.sql and its
-// later refinements) as the authoritative, bypass-proof layer; this module
-// is the client/service-side mirror used for immediate UX and to avoid an
-// unnecessary network round-trip for the common "stale tab" case.
-import { isPastEasternCutoff, WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE } from '../utils/easternTime.js'
+// URGENT restore (2026-12-04): the 2026-11-16 beta-feedback change had
+// unified this with the Sales Rep deadline onto a single Thursday 11:59 PM
+// cutoff. That silently moved the Manager cutoff ~16 hours earlier than
+// before (Friday 4:00 PM -> Friday 12:00 AM) and, on the first reporting
+// week-end after it went live in Production, locked out the large majority
+// of Managers who — as in every prior week — hadn't yet filed by Thursday
+// night. This restores the Manager cutoff to its own independent Friday
+// 4:00 PM constant, permanently. The Sales Rep deadline (repReportLock.ts)
+// is completely untouched by this restore. The database enforces this same
+// cutoff independently (see reports_enforce_manager_edit_cutoff(), restored
+// in this same release) as the authoritative, bypass-proof layer; this
+// module is the client/service-side mirror used for immediate UX and to
+// avoid an unnecessary network round-trip for the common "stale tab" case.
+import { isPastEasternCutoff, type EasternWeekday } from '../utils/easternTime.js'
 import type { ReportStatus } from '../types.js'
 
-export const EDIT_CUTOFF_WEEKDAY = WEEKLY_DEADLINE_WEEKDAY
-export const EDIT_CUTOFF_HOUR = WEEKLY_DEADLINE_HOUR
-export const EDIT_CUTOFF_MINUTE = WEEKLY_DEADLINE_MINUTE
+export const EDIT_CUTOFF_WEEKDAY: EasternWeekday = 'Fri'
+export const EDIT_CUTOFF_HOUR = 16
+export const EDIT_CUTOFF_MINUTE = 0
 
 export type ManagerWriteLockReason = 'edit_locked' | null
 

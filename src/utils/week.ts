@@ -2,16 +2,24 @@ import { getEasternParts } from './easternTime.js'
 
 export interface ReportingWeek {
   label: string
-  // Beta feedback (2026-11-16): the weekly deadline moved from Friday
-  // 3:00 PM to Thursday 11:59 PM, so this now holds THURSDAY's calendar
-  // date, not Friday's — kept named `fridayDate` only to avoid a
-  // repo-wide rename of every existing consumer (getDaysUntilDeadline,
-  // reportPeriods.ts, SubmittedReport.tsx's "Week Ending" label,
-  // ReportForm.tsx's weekEndingLabel, etc.), all of which already just
-  // treat it as "the deadline's own calendar date" rather than assuming
-  // which weekday it falls on.
+  // URGENT restore (2026-12-04): this is the MANAGER deadline's own
+  // calendar date (Friday) and label ("Friday, Month Day at 4:00 PM ET"),
+  // as it was before the 2026-11-16 beta-feedback change — restored
+  // permanently after that unification locked out the majority of Managers
+  // on the first reporting week-end it was live for (see
+  // managerEditLock.ts's own header comment). Used by every Manager-facing
+  // consumer (Dashboard.tsx, ManagerWeeklyReportCard.tsx, AdminDashboard.tsx,
+  // ReminderPanel.tsx, reminderService.ts, ReportForm.tsx, SubmittedReport.tsx,
+  // reportPeriods.ts). Sales Rep screens must use repDeadlineDate/
+  // repDeadlineLabel below instead — never this pair.
   fridayDate: Date
   deadlineLabel: string
+  // The Sales Rep's OWN deadline (Thursday 11:59 PM ET) — unaffected by
+  // this restore, added as its own explicit pair so Sales Rep screens
+  // (SalesRepDashboard.tsx, SalesRepReportForm.tsx) never again share a
+  // single ambiguous field with the Manager deadline.
+  repDeadlineDate: Date
+  repDeadlineLabel: string
   weekStartDate: string
 }
 
@@ -47,15 +55,20 @@ export function parseDateOnly(iso: string): Date {
 // timezone, which is why none of this needs to change.
 function buildReportingWeekFromMonday(year: number, month: number, day: number): ReportingWeek {
   const monday = new Date(year, month - 1, day)
-  // Friday still anchors the displayed week RANGE ("Mon – Fri, Year") —
-  // only the deadline itself moved, to Thursday (Monday + 3).
+  // Friday anchors both the displayed week RANGE ("Mon – Fri, Year") and
+  // the Manager's own deadline date (restored 2026-12-04).
   const friday = new Date(monday)
   friday.setDate(monday.getDate() + 4)
-  const deadlineDay = new Date(monday)
-  deadlineDay.setDate(monday.getDate() + 3)
+  const repDeadlineDay = new Date(monday)
+  repDeadlineDay.setDate(monday.getDate() + 3)
 
   const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  const deadlineDateLabel = deadlineDay.toLocaleDateString('en-US', {
+  const fridayDateLabel = friday.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  })
+  const repDeadlineDateLabel = repDeadlineDay.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -63,8 +76,10 @@ function buildReportingWeekFromMonday(year: number, month: number, day: number):
 
   return {
     label: `${fmt(monday)} – ${fmt(friday)}, ${friday.getFullYear()}`,
-    fridayDate: deadlineDay,
-    deadlineLabel: `${deadlineDateLabel} at 11:59 PM ET`,
+    fridayDate: friday,
+    deadlineLabel: `${fridayDateLabel} at 4:00 PM ET`,
+    repDeadlineDate: repDeadlineDay,
+    repDeadlineLabel: `${repDeadlineDateLabel} at 11:59 PM ET`,
     weekStartDate: toISODate(monday),
   }
 }

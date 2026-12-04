@@ -15,9 +15,10 @@
 // instant. The fix uses isPastEasternCutoff directly (the same DST-safe
 // function backing the Manager/Sales-Rep write locks), and
 // getDaysUntilDeadline is kept, unmodified, for the "N days remaining" /
-// "Due today" display copy only. Beta feedback (2026-11-16): the cutoff
-// itself moved to Thursday 11:59 PM, shared by submission and editing —
-// only the WEEKLY_DEADLINE_* arguments changed, not this wiring.
+// "Due today" display copy only. URGENT restore (2026-12-04): the Manager
+// cutoff is back to its own independent Friday 4:00 PM constant
+// (EDIT_CUTOFF_* from managerEditLock.ts) — only the constant source
+// changed, not this wiring.
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -34,12 +35,13 @@ for (const [label, src] of [
   ['Dashboard.tsx', dashboardSrc],
 ] as const) {
   describe(`${label} — isPastDeadline wiring`, () => {
-    test('imports isPastEasternCutoff (and the shared WEEKLY_DEADLINE_* constants) from the shared Eastern-time utility', () => {
-      assert.match(src, /import \{ isPastEasternCutoff, WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE \} from '\.\.\/utils\/easternTime'/)
+    test('imports isPastEasternCutoff from the shared Eastern-time utility, and the Manager-specific EDIT_CUTOFF_* constants from managerEditLock', () => {
+      assert.match(src, /import \{ isPastEasternCutoff[^}]*\} from '\.\.\/utils\/easternTime'/)
+      assert.match(src, /EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE[^}]*\} from '\.\.\/lib\/managerEditLock'/)
     })
 
-    test('isPastDeadline is derived from isPastEasternCutoff(WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE) — never from getDaysUntilDeadline/daysLeft', () => {
-      assert.match(src, /const isPastDeadline = isPastEasternCutoff\(WEEKLY_DEADLINE_WEEKDAY, WEEKLY_DEADLINE_HOUR, WEEKLY_DEADLINE_MINUTE\)/)
+    test('isPastDeadline is derived from isPastEasternCutoff(EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE) — never from getDaysUntilDeadline/daysLeft', () => {
+      assert.match(src, /const isPastDeadline = isPastEasternCutoff\(EDIT_CUTOFF_WEEKDAY, EDIT_CUTOFF_HOUR, EDIT_CUTOFF_MINUTE\)/)
       // The historical bug pattern must not reappear: isPastDeadline itself
       // must never be a direct comparison against daysLeft.
       assert.equal(/isPastDeadline = daysLeft/.test(src), false, 'isPastDeadline must never be derived from daysLeft again')
